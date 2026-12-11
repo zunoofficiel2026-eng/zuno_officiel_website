@@ -88,7 +88,9 @@
         actionLabel: 'SUBSCRIBE',
         handle: '@zuno.mind.officiel',
         url: 'https://www.youtube.com/@zuno.mind.officiel?sub_confirmation=1',
-        clickHint: 'Opening YouTube subscription confirmation...'
+        iosDeepLink: 'youtube://www.youtube.com/@zuno.mind.officiel?sub_confirmation=1',
+        androidIntent: 'intent://www.youtube.com/@zuno.mind.officiel?sub_confirmation=1#Intent;package=com.google.android.youtube;scheme=https;S.browser_fallback_url=https%3A%2F%2Fwww.youtube.com%2F%40zuno.mind.officiel%3Fsub_confirmation%3D1;end',
+        clickHint: 'Opening YouTube app...'
       },
       instagram: {
         id: 'instagram',
@@ -96,8 +98,9 @@
         actionLabel: 'FOLLOW',
         handle: '@zuno.officiel',
         url: 'https://www.instagram.com/zuno.officiel/',
-        mobileDeepLink: 'instagram://user?username=zuno.officiel',
-        clickHint: 'Opening @zuno.officiel on Instagram — tap Follow'
+        iosDeepLink: 'instagram://user?username=zuno.officiel',
+        androidIntent: 'intent://www.instagram.com/zuno.officiel/#Intent;package=com.instagram.android;scheme=https;S.browser_fallback_url=https%3A%2F%2Fwww.instagram.com%2Fzuno.officiel%2F;end',
+        clickHint: 'Opening Instagram app...'
       },
       tiktok: {
         id: 'tiktok',
@@ -105,8 +108,9 @@
         actionLabel: 'FOLLOW',
         handle: '@zenoofficiel32',
         url: 'https://www.tiktok.com/@zenoofficiel32',
-        mobileDeepLink: 'snssdk1233://user/profile/@zenoofficiel32',
-        clickHint: 'Opening @zenoofficiel32 on TikTok — tap Follow'
+        iosDeepLink: 'snssdk1233://user/profile/@zenoofficiel32',
+        androidIntent: 'intent://www.tiktok.com/@zenoofficiel32#Intent;package=com.zhiliaoapp.musically;scheme=https;S.browser_fallback_url=https%3A%2F%2Fwww.tiktok.com%2F%40zenoofficiel32;end',
+        clickHint: 'Opening TikTok app...'
       }
     };
 
@@ -196,17 +200,29 @@
       if (!link) return;
       const item = SOCIAL_LINKS_CONFIG[link.dataset.social];
       showToast(item.clickHint);
-      const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-      if (!isMobile || !item.mobileDeepLink) return;
-      e.preventDefault();
-      let appOpened = false;
-      const onVis = () => { if (document.hidden) appOpened = true; };
-      document.addEventListener('visibilitychange', onVis, { once: true });
-      const timer = setTimeout(() => {
-        document.removeEventListener('visibilitychange', onVis);
-        if (!appOpened) window.open(item.url, '_blank', 'noopener,noreferrer');
-      }, 700);
-      try { window.location.href = item.mobileDeepLink; } catch { clearTimeout(timer); window.open(item.url, '_blank', 'noopener,noreferrer'); }
+      const ua = navigator.userAgent || '';
+      const isAndroid = /Android/i.test(ua);
+      const isIOS = /iPhone|iPad|iPod/i.test(ua);
+      if (isAndroid) {
+        e.preventDefault();
+        window.location.href = item.androidIntent;
+        return;
+      }
+      if (isIOS) {
+        e.preventDefault();
+        let appOpened = false;
+        const markOpened = () => { appOpened = true; };
+        document.addEventListener('visibilitychange', markOpened, { once: true });
+        window.addEventListener('pagehide', markOpened, { once: true });
+        window.addEventListener('blur', markOpened, { once: true });
+        const timer = setTimeout(() => {
+          document.removeEventListener('visibilitychange', markOpened);
+          window.removeEventListener('pagehide', markOpened);
+          window.removeEventListener('blur', markOpened);
+          if (!appOpened && !document.hidden) window.open(item.url, '_blank', 'noopener,noreferrer');
+        }, 900);
+        try { window.location.href = item.iosDeepLink; } catch { clearTimeout(timer); window.open(item.url, '_blank', 'noopener,noreferrer'); }
+      }
     });
 
     avatarEl.addEventListener('error', () => { avatarEl.src = DEFAULT_AVATAR; });
